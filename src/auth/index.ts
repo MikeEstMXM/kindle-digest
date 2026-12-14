@@ -30,8 +30,10 @@ export const MAX_LOGIN_FAILURES = 5;
 export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 const FORM_TOKEN_TTL_MS = 2 * 60 * 60 * 1000;
 
-/** Paths that need no session. Exact matches only; anything else is gated. */
+/** Paths that need no session. Exact matches only (plus the design system's files); anything else is gated. */
 const PUBLIC_PATHS = new Set(['/login', '/setup', '/healthz', '/vendor/htmx.min.js']);
+/** The design system's CSS, fonts and logo: the sign-in page has to load them before anyone is signed in. */
+const PUBLIC_PREFIX = '/ds/';
 
 export interface AuthSession {
   /** The cookie value; used to end this session and to spare it on password change. */
@@ -122,7 +124,7 @@ export function registerAuth(
 
   app.addHook('onRequest', async (req, reply) => {
     const path = req.url.split('?')[0];
-    if (PUBLIC_PATHS.has(path)) return;
+    if (PUBLIC_PATHS.has(path) || path.startsWith(PUBLIC_PREFIX)) return;
 
     const token = parseCookies(req.headers.cookie)[SESSION_COOKIE];
     const found = token ? repo.findSession(token, now()) : undefined;

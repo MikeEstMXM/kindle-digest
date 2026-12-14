@@ -48,6 +48,8 @@ COPY scripts ./scripts
 # host on every build — which made deploys depend on gwfh.mranftl.com being up
 # and let the deployed bytes drift from the committed ones.
 COPY assets ./assets
+# The vendored design system (CSS, fonts, theme script, motto), served at /ds/<version>/.
+COPY ds ./ds
 RUN npm run build
 
 # Safety net only: with assets/ copied above every face is already present, so
