@@ -1,6 +1,7 @@
 import { DateTime } from 'luxon';
 import type { IssueFolder, IssueRow } from '../db/issueRepo.js';
 import { escapeHtml } from '../util/html.js';
+import { joinMeta } from '../web/chrome.js';
 import { simpleBar, simplePage } from '../web/simple.js';
 
 /** How many of the newest issues get a cover thumbnail; the rest are text only. */
@@ -23,7 +24,7 @@ export function issuesIndexPage(folders: IssueFolder[], csrf: string): string {
       : folders
           .map(
             (f) => `<h2>${escapeHtml(f.folder)}</h2>
-<p>Latest: ${escapeHtml(niceDate(f.latest.issueDate))} · ${megabytes(f.latest.bytes)} · ${f.count} issue${f.count === 1 ? '' : 's'}</p>
+<p>Latest: ${joinMeta([niceDate(f.latest.issueDate), megabytes(f.latest.bytes), `${f.count} issue${f.count === 1 ? '' : 's'}`], true)}</p>
 <a class="big" href="${url(f.slug, f.latest.fileName)}">Download latest</a>
 <a class="big" href="/issues/${encodeURIComponent(f.slug)}">All ${f.count} issue${f.count === 1 ? '' : 's'}</a>`,
           )

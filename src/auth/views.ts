@@ -1,5 +1,5 @@
 import { escapeHtml } from '../util/html.js';
-import { simplePage } from '../web/simple.js';
+import { simplePage, splash } from '../web/simple.js';
 import { MIN_PASSWORD_LENGTH } from './password.js';
 
 export function loginPage(o: {
@@ -10,8 +10,7 @@ export function loginPage(o: {
 }): string {
   return simplePage(
     'Sign in',
-    `<h1>Kindle Digest</h1>
-${o.notice ? `<div class="msg">${escapeHtml(o.notice)}</div>` : ''}${o.error ? `<div class="msg">${escapeHtml(o.error)}</div>` : ''}
+    splash(`${o.notice ? `<div class="msg">${escapeHtml(o.notice)}</div>` : ''}${o.error ? `<div class="msg">${escapeHtml(o.error)}</div>` : ''}
 <form method="post" action="/login">
 <input type="hidden" name="_csrf" value="${escapeHtml(o.formToken)}">
 <input type="hidden" name="next" value="${escapeHtml(o.next ?? '')}">
@@ -21,7 +20,7 @@ ${o.notice ? `<div class="msg">${escapeHtml(o.notice)}</div>` : ''}${o.error ? `
 <input id="password" name="password" type="password" autocomplete="current-password" required>
 <label class="check"><input type="checkbox" name="remember" value="1"> Keep me signed in</label>
 <button type="submit">Sign in</button>
-</form>`,
+</form>`),
   );
 }
 
@@ -33,20 +32,17 @@ ${o.notice ? `<div class="msg">${escapeHtml(o.notice)}</div>` : ''}${o.error ? `
  */
 export function signedInPage(next: string): string {
   const url = escapeHtml(next);
-  return `<!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${url}">
-<title>Signed in — Kindle Digest</title></head>
-<body style="font-family: Georgia, serif; font-size: 22px; padding: 12px;">
-<h1>Signed in</h1>
-<p><a href="${url}">Signed in, continue</a></p>
-</body></html>`;
+  return simplePage(
+    'Signed in',
+    splash(`<p class="lead"><a href="${url}">Signed in, continue</a></p>`),
+    { head: `<meta http-equiv="refresh" content="0;url=${url}">` },
+  );
 }
 
 export function setupPage(o: { formToken: string; error?: string }): string {
   return simplePage(
     'Set a password',
-    `<h1>Set a password</h1>
-<p>Choose the password for the <strong>mharm</strong> account (at least ${MIN_PASSWORD_LENGTH} characters). This page disappears as soon as a password exists.</p>
+    splash(`<p class="lead">Choose the password for the <strong>mharm</strong> account (at least ${MIN_PASSWORD_LENGTH} characters). This page disappears as soon as a password exists.</p>
 ${o.error ? `<div class="msg">${escapeHtml(o.error)}</div>` : ''}
 <form method="post" action="/setup">
 <input type="hidden" name="_csrf" value="${escapeHtml(o.formToken)}">
@@ -55,6 +51,6 @@ ${o.error ? `<div class="msg">${escapeHtml(o.error)}</div>` : ''}
 <label for="confirm">Type it again</label>
 <input id="confirm" name="confirm" type="password" autocomplete="new-password" required>
 <button type="submit">Set password</button>
-</form>`,
+</form>`),
   );
 }
