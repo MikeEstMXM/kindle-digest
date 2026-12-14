@@ -31,6 +31,7 @@ import {
 import type { TemplateId } from '../cover/hash.js';
 import { registerAuth, type AuthOptions } from '../auth/index.js';
 import { registerIssueRoutes } from '../issues/routes.js';
+import { registerDsRoutes, type NavKey } from './chrome.js';
 
 const require = createRequire(import.meta.url);
 const HTMX_JS = readFileSync(require.resolve('htmx.org/dist/htmx.min.js'), 'utf8');
@@ -85,8 +86,11 @@ export function buildServer(
   registerAuth(app, ctx, opts.auth);
 
   /** A full dashboard-style page, carrying the signed-in session's CSRF token. */
-  const page = (req: FastifyRequest, title: string, body: string): string =>
-    layout(title, body, req.session!.csrf);
+  const page = (req: FastifyRequest, title: string, body: string, nav?: NavKey): string =>
+    layout(title, body, req.session!.csrf, nav);
+
+  // The design system's CSS, fonts and theme script, for every page (no session needed).
+  registerDsRoutes(app);
 
   app.get('/vendor/htmx.min.js', async (_req, reply) => {
     reply.header('Content-Type', 'application/javascript').send(HTMX_JS);
@@ -102,7 +106,7 @@ export function buildServer(
     const folders = ctx.feeds.folders();
     const deliveries = ctx.delivery.recent(8);
     if (folders.length === 0) {
-      return reply.type('text/html').send(page(req, 'Dashboard', noFeedsPrompt()));
+      return reply.type('text/html').send(page(req, 'Dashboard', noFeedsPrompt(), 'today'));
     }
     try {
       const client = ctx.readerClient();
@@ -131,11 +135,16 @@ export function buildServer(
       return reply
         .type('text/html')
         .send(
-          page(req, 'Dashboard', deliveryPanel(deliveries, settings.timezone) + dashboard(viewDate, view)),
+          page(
+            req,
+            'Dashboard',
+            deliveryPanel(deliveries, settings.timezone) + dashboard(viewDate, view),
+            'today',
+          ),
         );
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      return reply.type('text/html').send(page(req, 'Dashboard', noFeedsPrompt(msg)));
+      return reply.type('text/html').send(page(req, 'Dashboard', noFeedsPrompt(msg), 'today'));
     }
   });
 
@@ -253,7 +262,7 @@ export function buildServer(
   app.get('/feeds', async (req, reply) => {
     const allFeeds = ctx.feeds.all();
     const fsMap = ctx.folderSettings.allAsMap();
-    return reply.type('text/html').send(page(req, 'Feeds', feedsPage(allFeeds, fsMap)));
+    return reply.type('text/html').send(page(req, 'Feeds', feedsPage(allFeeds, fsMap), 'feeds'));
   });
 
   app.post('/feeds/add', async (req, reply) => {
@@ -353,7 +362,14 @@ export function buildServer(
     const pw = (req.query as Record<string, unknown>).pw;
     return reply
       .type('text/html')
-      .send(page(req, 'Settings', settingsPage(s, tzs, typeof pw === 'string' ? pw : undefined)));
+      .send(
+        page(
+          req,
+          'Settings',
+          settingsPage(s, tzs, typeof pw === 'string' ? pw : undefined),
+          'settings',
+        ),
+      );
   });
 
   app.post('/settings', async (req, reply) => {
