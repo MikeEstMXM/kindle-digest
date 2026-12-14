@@ -2,6 +2,57 @@
 
 What was chosen and why, newest first. Short on purpose.
 
+## Cohesion restyle of the web UI (branch `cohesion/batch2`)
+
+**Why.** Every MikeEstMXM app gets one look (the cohesion spec, `~/design-work/2026-12-09-cohesion-final/spec.md`,
+plan in `~/boss/projects/cohesion/plan.md`). The Digest web UI was a green-and-black system-font page.
+The EPUB, the cover and the Kindle's pages must not change in what they do.
+
+**Vendored `ds/`, served by the app.** The design system is copied into `ds/` (commit in `ds/VERSION`) and
+served by `registerDsRoutes` at `/ds/<7-char version>/…`: only .css/.js/.woff2/.svg, only inside `ds/`,
+long-cached because the version is in the URL. It is **public** (the gate lets `/ds/` through) because the
+sign-in page needs its CSS before anyone has a session; none of it is private. `Dockerfile` copies `ds/`.
+No `@fastify/static`: the files are small and the whitelist is the point.
+
+**Motto and sign-off.** Text from `motto.json` at start-up (the app refuses to start if it is missing). Latin
+only: no `title`, `aria-label` or `alt` inside the sign-off; a test pins the footer's text to exactly
+"<motto> MikeEstMXM".
+
+**The plain pages got the look too, without giving up the Kindle.** The spec said to leave `simple.ts` alone
+(Georgia, black on white, big buttons is right for e-ink) but also to re-dress sign-in with the splash voice and
+put the dot into the issues index. The task asked for the sign-in page re-dressed and still JS-free, so I kept
+`simple.ts` as the one shared base and layered the look on top: for every token rule, a plain declaration of the
+same property comes first, so a browser that does not know CSS variables drops the token line and keeps the
+plain one. No colour is written out (an old browser uses its own black on white). Big type, big tap targets and
+the markup of the buttons are unchanged. A render with every var()/flex/grid/dark-mode declaration stripped is
+part of `scripts/layout_check.py`. **Not tested on a real Kindle**: that needs the Kindle.
+
+**Dusk without a script on the plain pages.** `theme.js` would put a script on the sign-in page, which has to
+stay JS-free. Those pages instead get `@media (prefers-color-scheme: dark) { :root { … } }`, built at start-up
+from the `[data-theme="dark"]` block of `ds/tokens/colors.css` (so the values are never copied by hand and a
+re-vendor carries them). The dashboard, feeds and settings pages use `theme.js` as the spec says.
+
+**Dashboard.** Articles are checkboxes (`radius-sm`, `accent-fill` when on) that post to `/toggle` on change,
+replacing the "Included/Excluded" buttons; the response is still the row fragment. Sections are a hairline list
+(Fraunces h3 in lowercase via CSS, count line with a dot, Lekton accent "send now" / "download"). The first
+section is open, the others closed (as in the mock). "Send another date" stays as a small form inside each
+section. Sign out moved from the old bar to a link above the sign-off (the spec's "footer with real links").
+
+**Colours.** No hex or rgb() in the app's own CSS (tests check this); green is gone (`#1a6`, `#0a6`, the
+`.result.sent` fill). States use words plus `positive`/`negative` tokens, never colour alone.
+
+**Dots.** `joinMeta()` in `chrome.ts`, used for the dashboard count line and delivery rows
+(`views.ts`) and the issues index (`issues/views.ts`). `src/epub/article.ts:35` keeps a plain `·`
+(EPUB metadata); a test checks `src/epub`, `src/cover` and `src/mail` never use `sep-dot`.
+
+**Dead ends / notes.**
+- Big figures (`--display-soft-figure`): Digest has none, so nothing uses it.
+- `<a href="/feeds/refresh">` in the "No unread articles" message points at a POST-only route (it 404s on
+  click); that was already so and is not part of this change.
+- The issue archive deletes an index entry when its file is missing on disk (existing behaviour). A sample
+  database that lists issues without files loses them as the thumbnails load, so the sample server writes
+  tiny real .mobi files.
+
 ## Backfilling past issues (`import-issue`, Gmail fetch)
 
 **Why.** The archive only had issues published since download mode began; the

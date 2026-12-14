@@ -1,0 +1,66 @@
+# CLAUDE.md changes for the cohesion restyle (draft)
+
+`CLAUDE.md` is a protected file and I could not edit it without approval, so the changes are here.
+Merge them into `CLAUDE.md` (they replace or add to the lines named) and delete this file.
+
+## 1. Project overview, line 21
+
+Replace `Single user — **no authentication**.` with:
+
+> Single user, one account (`mharm`) behind the app's own login (see README, "Signing in").
+
+## 2. Tech stack table, "Web server" row
+
+Append: `The look comes from the vendored design system in `ds/` (see "Web UI look" below); `src/web/chrome.ts` holds the shared pieces.`
+
+## 3. Folder structure, replace the `web/` line with
+
+```
+  web/           fastify server (server.ts) + views.ts (dashboard/feeds/settings HTML template fns)
+                   chrome.ts  — the shared look: ds/ links, /ds/<version>/ route, app bar, sign-off, joinMeta()
+                   simple.ts  — Kindle-safe plain pages (sign-in, issue archive): no JS, token rules layered on plain ones
+  auth/          login/session/CSRF; views.ts = sign-in, set-up, signed-in pages (the splash voice)
+ds/              vendored design system (CSS, fonts, theme.js, motto.json); ds/VERSION = its commit
+```
+
+and under `scripts/` add:
+
+```
+scripts/sample-server.ts  the web UI on sample data (in-memory DB, no network); for looking at pages
+scripts/layout_check.py   the cohesion check list in a real browser (Playwright); see README, "Looking at the UI"
+```
+
+## 4. New section, before "Feed management"
+
+```
+## Web UI look (cohesion style, 2026-12)
+
+Every MikeEstMXM app shares one look (spec: ~/design-work/2026-12-09-cohesion-final/spec.md). Rules that
+bite when changing the UI here:
+
+- **Never hand-edit `ds/`.** Re-vendor from the design system and write the commit into `ds/VERSION`
+  (file list in README). Load order in every page: styles.css, thread.css, app-bar.css, sign-off.css, then ours.
+- **No hex or rgb() in our own CSS** (a test fails it): colours, type and spacing are tokens. Do not use the
+  `font:` shorthand on anything set in Fraunces (it resets the soft+wonky setting). Titles are Fraunces,
+  text Figtree, meta Lekton.
+- **Every page ends with the sign-off** (`signoff()` in `chrome.ts`); the motto's text comes from
+  `ds/components/sign-off/motto.json`, never typed into a template. Latin only: no title, aria-label, alt,
+  tooltip or English near it. Name is `MikeEstMXM`, one word.
+- **Separators:** items on one line are joined with `joinMeta()` (a `sep-dot` span with the `·` inside).
+  Plain-text outputs (EPUB, cover, mail, `<title>`) keep a plain `·`.
+- **The plain pages (`simple.ts`, `auth/views.ts`, `issues/views.ts`) must run no JavaScript** (the Kindle
+  browser logs in and downloads there) and must stay usable with no CSS variables, flex or dark mode: put a
+  plain declaration before each token declaration of the same property, and write no colour. Dusk there is
+  `DUSK_MEDIA_CSS` (media query built from `ds/tokens/colors.css`), not `theme.js`. Check with
+  `scripts/layout_check.py` (it renders the sign-in page with those features stripped) and, when you can, on the Kindle.
+- **`/ds/<version>/…` is public on purpose** (the gate lets `/ds/` through) so the sign-in page can load its CSS.
+- **The EPUB, cover and mail output are not part of the web look.** To prove a UI change left them alone,
+  build one issue before and after and compare each entry of the zip (only `content.opf`'s modified time and the
+  diagnostics page's timings differ run to run).
+```
+
+## 5. "Known constraints" — one new bullet
+
+- **Sample data for the UI:** `scripts/sample-server.ts` needs `test/helpers/mobi.ts` and Node 22 (run it in the
+  app's Docker image; the host's Node 26 cannot load better-sqlite3). The issue archive drops an index entry
+  whose file is missing, so seed real (tiny) files, as the script does.

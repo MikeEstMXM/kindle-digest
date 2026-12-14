@@ -24,6 +24,50 @@ the first-run default).
 | How it reaches the Kindle | You sign in on the Kindle's web browser, open **Issues** and tap one | Amazon delivers it |
 | Needs calibre | Yes (in the Docker image) | No |
 
+### How the web UI looks (the cohesion style)
+
+The pages follow the MikeEstMXM family style from the design system
+(`MikeEstMXM/design-system`), vendored into [`ds/`](./ds) (`ds/VERSION` holds the commit):
+an app bar (home, **Digest** over the dusk thread, Settings, tabs *today / feeds / issues*),
+soft and wonky Fraunces titles, Figtree text, Lekton for meta, a bold accent dot between
+items on a line, Day and Dusk following the device, and the sign-off
+(*dum spiro spero*, read from `ds/components/sign-off/motto.json`) at the foot of every page.
+
+- **Where it lives.** `src/web/chrome.ts` (the bar, the sign-off, the `ds/` links, the
+  `/ds/<version>/…` route, `joinMeta()` for the dots), `src/web/views.ts` (dashboard, feeds,
+  settings; its `STYLE` is layout only, tokens for everything else), `src/web/simple.ts` (the plain
+  pages) and `src/auth/views.ts` (sign-in, set-up, signed-in).
+- **Plain pages stay Kindle-safe.** Sign-in, set-up, "Signed in" and the issue archive run **no
+  JavaScript** and keep the big type and big buttons. The new look is layered on top: each token
+  rule follows a plain one, so a browser without CSS variables (the Kindle's) drops it and keeps
+  Georgia, black on white and thick borders. Dusk there comes from `prefers-color-scheme`, not
+  from a script (`DUSK_MEDIA_CSS` in `chrome.ts` re-emits the design system's dark colours).
+- **The EPUB, the cover and the mail are not touched.** Their `·` stays a plain character.
+- **Re-vendoring the design system:** copy `styles.css`, `tokens/`, `fonts/`,
+  `components/{thread,app-bar,sign-off,theme}` and `assets/logos/{dusk-logo,silhouette}.svg`
+  from the new commit into `ds/`, and write the commit into `ds/VERSION`. The URLs carry the
+  version, so nothing stale is cached. `Dockerfile` copies `ds/` into the image.
+
+#### Looking at the UI
+
+`scripts/sample-server.ts` runs the real UI on sample data (in-memory database, no network, no
+scheduler, account `mharm` / `sample-password-123`). With Node 22 (the app's Docker image has it;
+the host's Node 26 cannot load better-sqlite3):
+
+```bash
+docker create --name kd-shots -p 127.0.0.1:3919:3000 -e PORT=3000 -w /app \
+  --entrypoint npx kindle-digest:periodical tsx scripts/sample-server.ts
+docker cp src kd-shots:/app/ && docker cp scripts kd-shots:/app/ && docker cp ds kd-shots:/app/ \
+  && docker cp test kd-shots:/app/ && docker start kd-shots
+uv run --with playwright python scripts/layout_check.py --out shots   # CHROME_PATH=... if needed
+docker rm -fv kd-shots
+```
+
+`layout_check.py` is the spec's check list (390 and 1440 wide, Day and Dusk: no sideways scroll,
+name centred over its thread, 44px bar targets, sign-off last, MIKEESTMXM one word, nothing
+English near the motto), plus a no-JavaScript sign-in and an "old browser" render of the sign-in
+page with variables, flex and dark mode stripped out.
+
 ### Signing in
 
 The app has its own login, so it can be public on the internet (no Cloudflare
@@ -41,12 +85,13 @@ Access needed). There is one account, **`mharm`**; there is no sign-up page.
   database; the cookie is `HttpOnly; Secure; SameSite=Lax`. Signing in answers
   with a small "Signed in, continue" page that refreshes to where you were going
   (not a redirect: the Kindle browser drops a cookie set on a redirect). **Sign
-  out** is in the top bar.
+  out** is a link at the foot of each page, above the sign-off.
 - **Changing the password** is on the **Settings** page and needs the current
   password. It signs every other device out.
 - **Everything else needs a session**: any request without one is redirected to
   `/login?next=…`. The only open paths are `/login`, `/setup` (until a password
-  exists), `/healthz` and the htmx script.
+  exists), `/healthz`, the htmx script and the design system's files under `/ds/<version>/`
+  (CSS, fonts, logo: the sign-in page loads them before anyone is signed in).
 - **Forms are CSRF-protected** with a hidden token (no JavaScript needed).
 - **Failed sign-ins are rate-limited**: 5 per 15 minutes per address (the
   `CF-Connecting-IP` header when Cloudflare sends one, else the connection's own
@@ -70,7 +115,7 @@ Access needed). There is one account, **`mharm`**; there is no sign-up page.
 
 ### The issue archive
 
-**Issues** in the top bar (`/issues`) lists each folder with its latest issue and
+**Issues** (the third tab, `/issues`) lists each folder with its latest issue and
 how many there are; a folder's page lists **every** issue, newest first, with
 the date, size, a small cover and a big **Download** button. On the Kindle:
 **Experimental Browser → `https://digest.g1zoolu.com/issues`** → tap **Download** → it lands

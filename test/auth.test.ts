@@ -43,7 +43,7 @@ beforeEach(() => {
 
 // ─── The gate ─────────────────────────────────────────────────────────────
 
-/** Every route the app has, except the four that are public on purpose. */
+/** Every route the app has, except the ones that are public on purpose (see below). */
 const GET_ROUTES = [
   '/',
   '/?date=2026-11-10',
@@ -118,7 +118,7 @@ describe('auth gate: logged out', () => {
   });
 
   it('every route in the source is either covered above or deliberately public', () => {
-    const files = ['src/web/server.ts', 'src/issues/routes.ts', 'src/auth/index.ts'];
+    const files = ['src/web/server.ts', 'src/web/chrome.ts', 'src/issues/routes.ts', 'src/auth/index.ts'];
     const found = new Set<string>();
     for (const f of files) {
       for (const m of readFileSync(f, 'utf8').matchAll(/app\.(get|post)\(\s*'([^']+)'/g)) {
@@ -144,6 +144,7 @@ describe('auth gate: logged out', () => {
       'GET /setup',
       'POST /setup',
       'GET /vendor/htmx.min.js',
+      'GET /ds/:version/*', // the design system's files: the sign-in page loads them
     ];
     const uncovered = [...found].filter((r) => !publicRoutes.includes(r) && !isCovered(r));
     expect(uncovered, 'add new routes to GET_ROUTES / POST_ROUTES').toEqual([]);
@@ -389,8 +390,10 @@ describe('/login', () => {
       const res = await login(t, { next });
       expect(res.statusCode).toBe(200);
       expect(res.body).not.toMatch(/<script/i);
-      // Exactly one meta tag and one link, each with an intact quoted value.
-      expect(res.body.match(/<meta /g)).toHaveLength(2); // charset + refresh
+      // Exactly one refresh and one link, each with an intact quoted value. The other
+      // metas are fixed: charset, viewport and the two theme colours.
+      expect(res.body.match(/<meta /g)).toHaveLength(5);
+      expect(res.body.match(/<meta http-equiv="refresh"/g)).toHaveLength(1);
       expect(res.body.match(/<a /g)).toHaveLength(1);
       expect(refreshTarget(res.body)).toBe(next); // what the browser decodes is the plain path
     }
