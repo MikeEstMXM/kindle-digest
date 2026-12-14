@@ -23,6 +23,9 @@ const lastFooter = (html: string): string => {
   return m![1];
 };
 
+/** A colour written out: hex, rgb()/hsl(), or a colour word. Colours come from the tokens. */
+const NO_COLOUR = /#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|(?<![-\w])(black|white|red|green|blue|gr[ae]y)(?![-\w])/i;
+
 describe('the design system files', () => {
   let t: TestApp;
   beforeEach(() => {
@@ -52,14 +55,14 @@ describe('the design system files', () => {
       `${DS}/components/sign-off/motto.json`,
       `${DS}/../package.json`,
       `${DS}/..%2fpackage.json`,
-      `${DS}/%2e%2e/%2e%2e/package.json`,
       `${DS}/nope.css`,
     ]) {
-      const res = await t.app.inject(url);
-      // 404 from the route, or (when the URL is normalised out of /ds/ first) the sign-in redirect.
-      expect([404, 302], url).toContain(res.statusCode);
-      expect(res.body, url).not.toContain('"name"');
+      expect((await t.app.inject(url)).statusCode, url).toBe(404);
     }
+    // A URL that is normalised out of /ds/ before routing is just another gated path.
+    const out = await t.app.inject(`${DS}/%2e%2e/%2e%2e/package.json`);
+    expect(out.statusCode).toBe(302);
+    expect(out.body).not.toContain('"name"');
   });
 
   it('take their version from ds/VERSION', () => {
@@ -137,7 +140,7 @@ describe('the plain pages (sign-in, set-up, signed-in, issues)', () => {
 
   it.each(Object.entries(pages))('%s writes no colour of its own (Dusk comes from the tokens)', (_n, html) => {
     const style = /<style>([\s\S]*?)<\/style>/.exec(html)![1].replace(DUSK_MEDIA_CSS, '');
-    expect(style).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+    expect(style).not.toMatch(NO_COLOUR);
   });
 
   it('give Dusk with no script: the design system\'s dark colours under prefers-color-scheme', () => {
@@ -191,6 +194,12 @@ describe('the dashboard and the other app pages', () => {
     expect(html).not.toContain('<header>'); // the old black bar is gone
   });
 
+  it('has an h1 on the dashboard (visually hidden) and on the other pages', async () => {
+    expect(await body('/')).toContain('<h1 class="sr-only">Today</h1>');
+    expect(await body('/feeds')).toMatch(/<h1>Feeds \(1\)<\/h1>/);
+    expect(await body('/settings')).toContain('<h1>Settings</h1>');
+  });
+
   it('marks the current tab on each page', async () => {
     expect(await body('/feeds')).toContain('<a href="/feeds" aria-current="page">feeds</a>');
     const settings = await body('/settings');
@@ -227,7 +236,7 @@ describe('the dashboard and the other app pages', () => {
   it('writes no hex or rgb() colour in its own CSS', async () => {
     for (const url of ['/', '/feeds', '/settings']) {
       const style = /<style>([\s\S]*?)<\/style>/.exec(await body(url))![1];
-      expect(style, url).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/i);
+      expect(style, url).not.toMatch(NO_COLOUR);
       expect(style, url).not.toMatch(/\bfont:/); // the shorthand would reset Fraunces' soft+wonky setting
       expect(style, url).not.toMatch(/-apple-system|Segoe UI|Roboto/);
     }
@@ -235,22 +244,31 @@ describe('the dashboard and the other app pages', () => {
 
   it('shows each article as a checkbox that posts to /toggle, and counts with a dot', async () => {
     const html = await body('/');
-    expect(html).toMatch(/<input class="check" type="checkbox" checked\s+hx-post="\/toggle" hx-trigger="change"/);
+    expect(html).toMatch(/<input class="check" type="checkbox" name="included" value="true" checked\s+hx-post="\/toggle" hx-trigger="change" hx-swap="none"/);
+    // Nothing is swapped, so keyboard focus stays; a failed request puts the box back (the server never saved the change).
+    expect(html).toContain('hx-on::response-error="this.checked = !this.checked"');
     expect(html).toContain('2 of 2 <span class="sep-dot">·</span> last 24h');
     expect(html).toContain('>send now</button>');
     expect(html).toContain('>download</a>');
     expect(html).toContain('>send all</button>');
   });
 
-  it('toggles a row back and forth', async () => {
+  it('toggles a row: the checkbox sends included=true when ticked and nothing when not', async () => {
     const html = await body('/');
-    const vals = /<input class="check"[^>]*?hx-vals='([^']+)'/.exec(html)![1].replace(/&quot;/g, '"');
-    const v = JSON.parse(vals) as Record<string, unknown>;
-    expect(v.included).toBe(false); // the click that unticks it
-    const res = await s.post('/toggle', { date: String(v.date), itemId: String(v.itemId), folder: String(v.folder), title: String(v.title), feedTitle: String(v.feedTitle), included: 'false' });
-    expect(res.body).toContain('class="article excluded"');
-    expect(res.body).not.toMatch(/type="checkbox" checked/);
-    expect(res.body).toContain('"included":true'.replace(/"/g, '&quot;'));
+    const input = /<input class="check"[^>]*?hx-vals='([^']+)'/.exec(html)!;
+    const v = JSON.parse(input[1].replace(/&quot;/g, '"')) as Record<string, string>;
+    expect(Object.keys(v).sort()).toEqual(['date', 'feedTitle', 'folder', 'itemId', 'title']);
+    const fields = { date: v.date, itemId: v.itemId, folder: v.folder, title: v.title, feedTitle: v.feedTitle };
+    // Unticked: no `included` field at all.
+    const off = await s.post('/toggle', fields);
+    expect(off.body).toContain('class="article excluded"');
+    expect(off.body).not.toContain('value="true" checked');
+    expect(await body('/')).toMatch(/class="article excluded"/);
+    // Ticked again.
+    const on = await s.post('/toggle', { ...fields, included: 'true' });
+    expect(on.body).toContain('class="article"');
+    expect(on.body).toContain('value="true" checked');
+    expect(await body('/')).not.toMatch(/class="article excluded"/);
   });
 
   it('keeps the empty-state wording', async () => {

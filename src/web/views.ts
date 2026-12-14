@@ -33,10 +33,11 @@ const STYLE = `
   h2 { font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 400; margin: var(--space-8) 0 var(--space-2); }
   h3 { font-family: var(--font-display); font-size: 24px; line-height: 30px; font-weight: 400; margin: 0; }
   p { margin: var(--space-3) 0; }
-  .meta { font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--ink-muted); }
+  .meta { font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--ink-muted); overflow-wrap: anywhere; }
   .muted { color: var(--ink-muted); }
   code { font-family: var(--font-mono); font-size: 15px; }
   .empty { color: var(--ink-muted); margin: var(--space-8) 0; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
 
   /* Actions that read as words: Lekton, accent. Buttons and links look the same. */
   .act { appearance: none; background: none; border: 0; padding: 12px 0; margin: 0; font-family: var(--font-mono); font-size: 15px; line-height: 20px; color: var(--accent); text-decoration: none; cursor: pointer; }
@@ -53,11 +54,11 @@ const STYLE = `
 
   /* Fields */
   label.field { display: block; margin: var(--space-4) 0; }
-  label.field > span { display: block; font-size: 14px; line-height: 20px; font-weight: 500; margin-bottom: var(--space-1); }
+  label.field > span { overflow-wrap: anywhere; display: block; font-size: 14px; line-height: 20px; font-weight: 500; margin-bottom: var(--space-1); }
   input:not(.check), select { width: 100%; min-height: 44px; padding: var(--space-2) var(--space-3); border: 1px solid var(--ink-muted); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--ink); font-family: var(--font-sans); font-size: 16px; line-height: 24px; }
   input[type=date] { font-family: var(--font-mono); }
-  .inline { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
-  .inline input:not(.check), .inline select { width: auto; min-height: 36px; padding: var(--space-1) var(--space-2); font-size: 14px; line-height: 20px; }
+  .inline { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; max-width: 100%; }
+  .inline input:not(.check), .inline select { width: auto; min-width: 0; max-width: 100%; min-height: 36px; padding: var(--space-1) var(--space-2); font-size: 14px; line-height: 20px; }
   .check { appearance: none; flex: none; position: relative; width: 22px; height: 22px; margin: 1px 0 0; border: 1.5px solid var(--ink-muted); border-radius: var(--radius-sm); background: transparent; cursor: pointer; }
   .check:checked { background: var(--accent-fill); border-color: var(--accent-fill); }
   .check:checked::after { content: ''; position: absolute; left: 6px; top: 2px; width: 6px; height: 11px; border: solid var(--on-accent); border-width: 0 2px 2px 0; transform: rotate(45deg); }
@@ -80,7 +81,9 @@ const STYLE = `
   .folder-name { text-transform: lowercase; min-width: 0; overflow-wrap: anywhere; }
   .folder-head .meta { margin: 0; }
   .folder details { margin-top: var(--space-1); }
-  .folder summary { cursor: pointer; padding: var(--space-2) 0; list-style: none; }
+  .folder summary { display: flex; align-items: center; gap: var(--space-2); cursor: pointer; padding: var(--space-2) 0; list-style: none; }
+  .folder summary::before { content: ''; flex: none; width: 6px; height: 6px; border: solid var(--ink-muted); border-width: 0 1.5px 1.5px 0; transform: rotate(-45deg); transition: transform var(--duration-fast) var(--ease-out); }
+  .folder details[open] > summary::before { transform: rotate(45deg); }
   .folder summary::-webkit-details-marker { display: none; }
   .folder summary:hover { color: var(--ink); }
   .article { display: flex; align-items: flex-start; gap: var(--space-3); min-height: 44px; padding: var(--space-3) 0; cursor: pointer; }
@@ -88,8 +91,8 @@ const STYLE = `
   .article-text { flex: 1; min-width: 0; }
   .article .title { display: block; overflow-wrap: anywhere; }
   .article .sub { display: block; }
-  .article.excluded .title { color: var(--ink-muted); }
-  .article.htmx-request { opacity: 0.6; }
+  .article.excluded .title, .article:has(.check:not(:checked)) .title { color: var(--ink-muted); }
+  .article:has(.htmx-request) { opacity: 0.6; }
   .send-date { margin-top: var(--space-2); padding-top: var(--space-2); border-top: 1px solid var(--border); }
   .send-date .meta { margin-right: var(--space-1); }
 
@@ -101,14 +104,16 @@ const STYLE = `
   .deliveries h2 { margin-top: var(--space-4); }
   .delivery-row { padding: var(--space-2) 0; }
   .delivery-row + .delivery-row { border-top: 1px solid var(--border); }
+  .delivery-row { overflow-wrap: anywhere; }
   .delivery-row strong { font-weight: 500; margin: 0 var(--space-1); }
 
   /* Feeds */
   .folder-tools { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-6); margin: var(--space-3) 0 var(--space-2); }
-  .tool-label { font-family: var(--font-mono); font-size: 13px; line-height: 16px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: var(--space-1); }
+  .tool-label { overflow-wrap: anywhere; font-family: var(--font-mono); font-size: 13px; line-height: 16px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--ink-muted); margin-bottom: var(--space-1); }
   .feed-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); align-items: center; padding: var(--space-3) 0; }
   .feed-row + .feed-row { border-top: 1px solid var(--border); }
   .feed-row .info { flex: 1 1 16rem; min-width: 0; }
+  .feed-row > form, .folder-tools > div { min-width: 0; max-width: 100%; }
   .feed-title { font-weight: 500; overflow-wrap: anywhere; }
   .feed-url { word-break: break-all; }
   .feed-status { display: block; }
@@ -177,22 +182,21 @@ export interface RowFields {
   feedTitle: string;
 }
 
+/**
+ * One article: a label around a checkbox. Ticking it posts to /toggle (the
+ * checkbox sends `included=true` when ticked and nothing when not), and nothing
+ * is swapped: the box is already in its new state, so the row keeps the focus
+ * it has, and a failed request puts the box back. The server's reply (this same
+ * row) is only used by the tests and by a script-less caller.
+ */
 function renderRow(date: string, folder: string, f: RowFields, included: boolean): string {
   const cls = included ? 'article' : 'article excluded';
-  const vals = {
-    date,
-    itemId: f.itemId,
-    folder,
-    title: f.title,
-    feedTitle: f.feedTitle,
-    included: !included,
-  };
-  const id = `art-${escapeHtml(f.itemId)}`;
-  return `<label class="${cls}" id="${id}">
-    <input class="check" type="checkbox"${included ? ' checked' : ''}
-      hx-post="/toggle" hx-trigger="change"
+  const vals = { date, itemId: f.itemId, folder, title: f.title, feedTitle: f.feedTitle };
+  return `<label class="${cls}" id="art-${escapeHtml(f.itemId)}">
+    <input class="check" type="checkbox" name="included" value="true"${included ? ' checked' : ''}
+      hx-post="/toggle" hx-trigger="change" hx-swap="none"
       hx-vals='${escapeHtml(JSON.stringify(vals))}'
-      hx-target="#${id}" hx-swap="outerHTML">
+      hx-on::response-error="this.checked = !this.checked" hx-on::send-error="this.checked = !this.checked">
     <span class="article-text">
       <span class="title">${escapeHtml(f.title)}</span>
       <span class="sub meta">${escapeHtml(f.feedTitle)}</span>
@@ -237,7 +241,6 @@ export function dashboard(date: string, folders: DashboardFolder[]): string {
       const summaryLabel = joinMeta([
         `${f.articles.length} article${f.articles.length === 1 ? '' : 's'}`,
         ...(excludedCount ? [`${excludedCount} excluded`] : []),
-        'tap to review',
       ]);
       const folderUrl = encodeURIComponent(f.folder);
       return `<section class="folder">
@@ -262,7 +265,8 @@ export function dashboard(date: string, folders: DashboardFolder[]): string {
     })
     .join('\n');
 
-  return `<div class="toolbar">
+  return `<h1 class="sr-only">Today</h1>
+    <div class="toolbar">
       <form method="get" action="/">
         <input type="date" name="date" value="${escapeHtml(date)}" aria-label="Date to view" />
         <button type="submit" class="act">show</button>

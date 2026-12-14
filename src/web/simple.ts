@@ -15,6 +15,10 @@ import { DS, DS_STYLESHEETS, DUSK_MEDIA_CSS, THEME_COLOR_METAS, signoff } from '
  *  - no colour is written out here. An old browser uses its own black on white;
  *    a modern one gets Day or, following the device, Dusk (DUSK_MEDIA_CSS,
  *    which needs no script).
+ *  - the separator dot and the thread: the design system draws them with
+ *    variables, so without variables the dot stays the plain "·" character
+ *    (the system hides it only where variables work) and the thread is a 2px
+ *    line in the text colour.
  */
 
 const STYLE = `
@@ -48,8 +52,9 @@ const STYLE = `
   .splash > .thread { margin: 0 auto 24px; }
   .splash form, .splash p.lead, .splash .msg { text-align: left; }
   .signoff-fig { display: inline-block; vertical-align: middle; margin-right: 8px; margin-right: var(--none, 0); }
-  .sep-dot { background: black; background: var(--accent); }
-  .thread { background: black; background: var(--gradient-dusk); }
+  .sep-dot { width: auto; height: auto; margin: 0 0.4em; border-radius: 0; background: none; color: inherit; font-size: inherit; line-height: inherit; }
+  .sep-dot { width: var(--sep-dot-size); height: var(--sep-dot-size); border-radius: var(--radius-full); background: var(--accent); color: var(--none, transparent); font-size: var(--none, 0); line-height: var(--none, 0); }
+  .thread { color: inherit; background: currentColor; background: var(--gradient-dusk); }
 `;
 
 export interface SimplePageOptions {

@@ -33,12 +33,20 @@ from the `[data-theme="dark"]` block of `ds/tokens/colors.css` (so the values ar
 re-vendor carries them). The dashboard, feeds and settings pages use `theme.js` as the spec says.
 
 **Dashboard.** Articles are checkboxes (`radius-sm`, `accent-fill` when on) that post to `/toggle` on change,
-replacing the "Included/Excluded" buttons; the response is still the row fragment. Sections are a hairline list
+replacing the "Included/Excluded" buttons. The box sends `included=true` when ticked and nothing when not, and
+htmx swaps nothing (`hx-swap="none"`): the row already shows its new state, keyboard focus stays on the box
+(swapping the row dropped it), and a failed request (`hx-on::response-error`) puts the box back. The server
+still answers with the row fragment. Sections are a hairline list
 (Fraunces h3 in lowercase via CSS, count line with a dot, Lekton accent "send now" / "download"). The first
 section is open, the others closed (as in the mock). "Send another date" stays as a small form inside each
 section. Sign out moved from the old bar to a link above the sign-off (the spec's "footer with real links").
 
-**Colours.** No hex or rgb() in the app's own CSS (tests check this); green is gone (`#1a6`, `#0a6`, the
+**The separator dot without variables.** The design system draws the dot with variables and hides the "·" it
+sits on. On the plain pages the first rule keeps the character visible (no size, no background) and the second
+turns it into the dot only where variables work (`var(--none, 0)` is the "only if variables" switch). The thread
+falls back to a 2px line in the text colour. Checked by `layout_check.py`.
+
+**Colours.** No hex, rgb() or colour words in the app's own CSS (tests check this); green is gone (`#1a6`, `#0a6`, the
 `.result.sent` fill). States use words plus `positive`/`negative` tokens, never colour alone.
 
 **Dots.** `joinMeta()` in `chrome.ts`, used for the dashboard count line and delivery rows

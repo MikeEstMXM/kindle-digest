@@ -206,16 +206,53 @@ def main():
                         need(label, {"Fraunces", "Lekton", "Figtree"} <= set(r["fonts"]), "fonts loaded: %s" % r["fonts"])
                         need(label, r["metaFont"] and r["metaFont"].startswith("Lekton"), "meta font %s" % r["metaFont"])
 
-                # the checkbox and the send buttons still work (htmx): click, and see the row swap
+                # The checkbox and the send buttons (htmx). One article, found by id, is put back each time.
                 page.goto(base + "/", wait_until="networkidle")
-                before = page.locator(".article.excluded").count()
-                page.locator(".article:not(.excluded) input.check").first.click()
-                page.wait_for_function("n => document.querySelectorAll('.article.excluded').length === n + 1", arg=before, timeout=5000)
+                tid = page.locator(".folder").first.locator(".article:not(.excluded)").first.get_attribute("id")
+                box = lambda: page.locator("#%s input.check" % tid)
+                label = "dashboard-%s" % sl
+                armed = "() => { window.__done = 0; window.__errs = 0; if (!window.__armed) { window.__armed = true; document.body.addEventListener('htmx:afterRequest', () => { window.__done++; }); document.body.addEventListener('htmx:responseError', () => { window.__errs++; }); } }"
+
+                def flip(how):
+                    page.evaluate(armed)
+                    if how == "click":
+                        box().click()
+                    else:
+                        box().focus()
+                        page.keyboard.press("Space")
+                    page.wait_for_function("() => window.__done > 0", timeout=5000)
+
+                def reload():
+                    page.reload(wait_until="networkidle")
+
+                need(label, box().is_checked(), "test article starts ticked")
+                flip("click")
+                reload()
+                need(label, not box().is_checked(), "unticking did not stick (server state)")
+                need(label, page.locator("#%s" % tid).evaluate("e => getComputedStyle(e.querySelector('.title')).color") != page.locator(".article:not(.excluded) .title").first.evaluate("e => getComputedStyle(e).color"), "an unticked article does not look different")
                 page.locator("button.act", has_text="send all").click()
                 page.wait_for_selector("#send-result .result", timeout=5000)
                 page.screenshot(path=os.path.join(out, "dashboard-%s-after-click.png" % sl))
-                page.locator(".article.excluded input.check").last.click()  # put it back
-                page.wait_for_function("n => document.querySelectorAll('.article.excluded').length === n", arg=before, timeout=5000)
+                reload()
+                flip("click")
+                reload()
+                need(label, box().is_checked(), "ticking again did not stick")
+                # keyboard: Space ticks the box and focus stays on it
+                flip("space")
+                need(label, page.evaluate("() => document.activeElement.classList.contains('check')") and not box().is_checked(), "Space did not toggle the box, or focus moved")
+                reload()
+                need(label, not box().is_checked(), "the server did not keep the keyboard change")
+                flip("space")
+                reload()
+                need(label, box().is_checked(), "could not put the box back with the keyboard")
+                # a failed request puts the box back
+                page.evaluate(armed)
+                page.route("**/toggle", lambda route: route.fulfill(status=500, body="no"))
+                box().click()
+                page.wait_for_function("() => window.__errs > 0", timeout=5000)
+                page.wait_for_timeout(200)
+                need(label, box().is_checked(), "a failed toggle left the box flipped")
+                page.unroute("**/toggle")
                 ctx.close()
 
         # JavaScript off: sign in (the Kindle's way), then the dashboard and the archive still work
@@ -265,6 +302,16 @@ def main():
             need(tag, s["inputH"] >= 48 and s["btnH"] >= 60, "login controls are small: %s" % s)
             need(tag, s["bodyColor"] == "rgb(0, 0, 0)" and s["bodyBg"] in ("rgba(0, 0, 0, 0)", "rgb(255, 255, 255)"), "not black on white: %s" % s)
             need(tag, s["thread"] == "rgb(0, 0, 0)" and s["threadH"] == 2, "thread has no plain fallback: %s" % s)
+            # signed in, the archive: the separator is still a visible "." between the items
+            page.fill("#username", "mharm")
+            page.fill("#password", PASSWORD)
+            page.click("button[type=submit]")
+            page.wait_for_url(base + "/", wait_until="load")
+            page.goto(base + "/issues", wait_until="networkidle")
+            page.screenshot(path=os.path.join(out, "issues-%s.png" % tag), full_page=True)
+            d = page.evaluate("() => { const e = document.querySelector('.sep-dot'); const b = e.getBoundingClientRect(); const cs = getComputedStyle(e); return {w: b.width, h: b.height, color: cs.color, fontSize: cs.fontSize, text: e.textContent}; }")
+            report["dot-" + tag] = d
+            need(tag, d["text"] == "·" and d["w"] > 0 and d["fontSize"] != "0px" and d["color"] == "rgb(0, 0, 0)", "separator not visible without variables: %s" % d)
             ctx.close()
         browser.close()
 
