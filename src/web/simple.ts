@@ -22,7 +22,7 @@ import { DS, DS_STYLESHEETS, DUSK_MEDIA_CSS, THEME_COLOR_METAS, signoff } from '
  */
 
 const STYLE = `
-  body { font-family: Georgia, serif; font-family: var(--font-sans); font-size: 22px; line-height: 1.4; margin: 0 auto; padding: 12px; max-width: 40rem; }
+  body { font-family: Georgia, serif; font-family: var(--font-sans); font-size: 22px; line-height: 1.4; margin: 0 auto; padding: 12px 16px; max-width: 40rem; }
   h1, h2 { font-family: Georgia, serif; font-family: var(--font-display); font-weight: 400; }
   h1 { font-size: 30px; margin: 8px 0 14px; }
   h2 { font-size: 26px; margin: 24px 0 8px; }
@@ -31,6 +31,9 @@ const STYLE = `
   label { display: block; font-weight: bold; margin: 18px 0 6px; }
   input[type=text], input[type=password] { width: 100%; box-sizing: border-box; font-family: inherit; font-size: 24px; padding: 12px; border: 2px solid; border-color: var(--ink-muted); border-radius: var(--radius-sm); background: var(--surface-raised); color: var(--ink); }
   input[type=checkbox] { width: 28px; height: 28px; vertical-align: middle; margin: 0 8px 0 0; accent-color: var(--accent-fill); }
+  input[type=checkbox] { -webkit-appearance: var(--none, none); appearance: var(--none, none); position: relative; box-sizing: border-box; border: var(--none, 2px solid var(--ink-muted)); border-radius: var(--radius-sm); background: var(--none, transparent); cursor: pointer; }
+  input[type=checkbox]:checked { background: var(--accent-fill); border-color: var(--accent-fill); }
+  input[type=checkbox]:checked::after { content: var(--none, ''); position: absolute; left: 8px; top: 3px; width: 7px; height: 14px; border: var(--none, solid var(--on-accent)); border-width: 0 3px 3px 0; transform: rotate(45deg); }
   label.check { font-weight: normal; margin: 18px 0; }
   button, a.big { display: block; width: 100%; box-sizing: border-box; font-family: inherit; font-size: 26px; padding: 18px 12px; margin: 12px 0; border: 3px solid; border-color: var(--ink); border-radius: var(--radius-sm); background: transparent; color: inherit; color: var(--ink); text-align: center; text-decoration: none; cursor: pointer; }
   button[type=submit] { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--on-accent); }
